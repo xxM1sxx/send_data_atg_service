@@ -308,6 +308,7 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "-c") && i + 1 < argc) device = argv[++i];
     }
     if (!g_debug) freopen("/dev/null", "w", stdout);
+    else setvbuf(stdout, NULL, _IOLBF, 0);  /* biar log langsung ke journal tanpa stdbuf */
 
     const char *program_name = "atg_modbus_slave";
     if (check_prg(program_name) > 1) {
@@ -361,6 +362,13 @@ int main(int argc, char **argv)
         if (sel > 0 && FD_ISSET(fd, &rfds)) {
             int rc = modbus_receive(ctx, query);
             if (rc > 0) {
+                if (g_debug) {
+                    printf("[MB] req len=%d fc=0x%02X raw:", rc,
+                           rc >= 2 ? query[1] : 0);
+                    for (int i = 0; i < rc; i++)
+                        printf(" %02X", query[i]);
+                    printf("\n");
+                }
                 modbus_reply(ctx, query, rc, mb);
                 int need_reconnect = 0;
                 check_holding_writes(mb, &cfg, db, &need_reconnect);
