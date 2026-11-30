@@ -225,6 +225,8 @@ static void refresh_sensor_registers(sqlite3 *db, modbus_mapping_t *mb)
     sqlite3_finalize(stmt);
 }
 
+static int g_raw;  /* --raw: libmodbus cetak byte mentah <XX> tiap frame, termasuk yang CRC-nya salah */
+
 /* Tutup ctx lama (kalau ada) & buka ulang dengan setting baru. Return ctx
    baru, atau NULL kalau connect gagal (caller retry di loop berikutnya). */
 static modbus_t *apply_serial_config(modbus_t *old_ctx, const char *device, const SlaveConfig *cfg)
@@ -244,6 +246,7 @@ static modbus_t *apply_serial_config(modbus_t *old_ctx, const char *device, cons
         return NULL;
     }
     modbus_set_slave(ctx, cfg->slave_id);
+    if (g_raw) modbus_set_debug(ctx, TRUE);
 
     if (modbus_connect(ctx) == -1) {
         fprintf(stderr, "[MB] connect gagal %s: %s\n", device, modbus_strerror(errno));
@@ -305,9 +308,10 @@ int main(int argc, char **argv)
     const char *device = DEFAULT_DEVICE;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--debug")) g_debug = 1;
+        else if (!strcmp(argv[i], "--raw")) g_raw = 1;
         else if (!strcmp(argv[i], "-c") && i + 1 < argc) device = argv[++i];
     }
-    if (!g_debug) freopen("/dev/null", "w", stdout);
+    if (!g_debug && !g_raw) freopen("/dev/null", "w", stdout);
     else setvbuf(stdout, NULL, _IOLBF, 0);  /* biar log langsung ke journal tanpa stdbuf */
 
     const char *program_name = "atg_modbus_slave";
