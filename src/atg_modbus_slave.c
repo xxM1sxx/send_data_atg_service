@@ -369,7 +369,9 @@ int main(int argc, char **argv)
                         printf(" %02X", query[i]);
                     printf("\n");
                 }
-                modbus_reply(ctx, query, rc, mb);
+                int rr = modbus_reply(ctx, query, rc, mb);
+                if (g_debug && rr < 0)
+                    printf("[MB] reply GAGAL: %s\n", modbus_strerror(errno));
                 int need_reconnect = 0;
                 check_holding_writes(mb, &cfg, db, &need_reconnect);
                 if (need_reconnect) {
@@ -380,8 +382,8 @@ int main(int argc, char **argv)
                     }
                 }
             }
-            /* rc == -1: frame rusak/bukan untuk slave_id kita -- libmodbus
-               sudah menangani, tidak perlu aksi tambahan di sini */
+            else if (g_debug)  /* frame rusak/CRC salah/timeout: dibuang libmodbus, kita cuma catat */
+                printf("[MB] rx error rc=%d: %s\n", rc, modbus_strerror(errno));
         } else if (sel < 0) {
             fprintf(stderr, "[MB] select error, reconnect...\n");
             ctx = apply_serial_config(ctx, device, &cfg);
